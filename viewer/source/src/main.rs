@@ -146,10 +146,27 @@ fn available_mib() -> u32 {
     (kb.unwrap_or(4 << 20) >> 10) as u32
 }
 
+/// Times five pictures without the page, to compare with the program in the gpu folder.
+fn time_pictures(file: &str, every: u64, mem_mib: u32, cores: usize) -> Result<(), String> {
+    let (p, ..) = load::parse(&std::fs::read(file).map_err(|e| e.to_string())?)?;
+    let mut e = tiles::TileEngine::load(&p, mem_mib, cores, &Default::default()).ok_or("this pattern is not built from tiles")?;
+    let k = (every / 30).trailing_zeros();
+    println!("{cores} cores, steps of {} generations", 30u64 << k);
+    for i in 1..=5 {
+        let t = Instant::now();
+        for _ in 0..every / (30 << k) {
+            e.step(k).map_err(|_| "out of memory, use a larger --memory")?;
+        }
+        println!("picture {i}: {:.3} s | {} live cells", t.elapsed().as_secs_f64(), e.live_cells());
+    }
+    Ok(())
+}
+
 fn main() {
     let physical = num_cpus::get_physical();
+    let mut bench = 0u64;
     let (mut cores, mut gb, mut port, mut file, mut browser, mut plain, mut stay) = (physical, 0f64, 0u16, None, true, false, false);
-    let usage = "Usage: life-multicore [PATTERN] [--cores N] [--memory GB] [--port N] [--no-browser] [--no-tiles] [--stay]";
+    let usage = "Usage: life-multicore [PATTERN] [--cores N] [--memory GB] [--port N] [--no-browser] [--no-tiles] [--stay] [--bench GENERATIONS]";
     let mut args = std::env::args().skip(1);
     let fail = |m: String| -> ! {
         eprintln!("{m}\n{usage}");
@@ -164,6 +181,7 @@ fn main() {
             "--no-browser" => browser = false,
             "--no-tiles" => plain = true,
             "--stay" => stay = true,
+            "--bench" => bench = value().parse().ok().filter(|n| *n >= 30 && n % 30 == 0).unwrap_or_else(|| fail("--bench must be a multiple of 30".into())),
             "-h" | "--help" => return println!("{usage}"),
             _ if a.starts_with('-') => fail(format!("Unknown option {a}")),
             _ => file = Some(a),
@@ -171,6 +189,10 @@ fn main() {
     }
     // The table size is a power of two, so ask for the largest one that fits in half the free memory.
     let mem_mib = if gb > 0. { (gb * 1024.) as u32 } else { (available_mib() / 2).clamp(256, 64 << 10) };
+    if bench > 0 {
+        let f = file.unwrap_or_else(|| fail("--bench needs a pattern".into()));
+        return time_pictures(&f, bench, mem_mib, cores).unwrap_or_else(|e| fail(format!("{f}: {e}")));
+    }
 
     let server = Arc::new(Server::http(("127.0.0.1", port)).unwrap_or_else(|e| fail(format!("Could not start: {e}"))));
     let port = server.server_addr().to_ip().unwrap().port();

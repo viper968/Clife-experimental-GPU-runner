@@ -22,6 +22,7 @@ If there is a recording that you have not saved, it waits ten minutes, so you ca
     --port N        fixed port (default: any free one)
     --no-browser    only print the address
     --stay          keep running when the page is closed
+    --bench N       only time five pictures of N generations each, without the page
     --no-tiles      always use gol_engines, also for circuits (to compare)
 
 ## Circuits made of 150 x 150 tiles

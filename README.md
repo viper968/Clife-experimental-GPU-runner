@@ -726,6 +726,7 @@ Myreen and Carneiro formally verified nearly all of the gadgets used in this pro
     viewer/life-multicore    the viewer, one file, for 64-bit Linux
     viewer/life-web.html     the same viewer inside one web page, for any system
     viewer/source/       the source code of both
+    gpu/                 an experiment: the same engine for NVIDIA GPUs (CUDA)
     compiler/            the compiler, with examples
     docs/                pictures for this page
 
