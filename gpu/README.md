@@ -31,6 +31,8 @@ most are narrow. Counted on the CPU:
 | Tetris, second 3.9 million generations | 39,279 | 566,666   | 14 |
 | cube, first 2.0 million generations    | 31,799 | 3,045,528 | 96 |
 | raycaster, second 0.5 million generations | 9,229 | 110,101 | 12 |
+| raycaster, picture 1 (503 million generations) | 2,589,728 | 48,198,983 | 19 |
+| raycaster, picture 4 (503 million generations) | 948,520 | 9,354,258 | 10 |
 
 A GPU wants many thousands of independent items. Starting a kernel for each phase takes longer than the CPU needs for the whole phase. Moving
 only the blocks of cells to the GPU does not help either: they are 3 to 5% of the results in these steps, and arrive a few at a time.
@@ -53,12 +55,24 @@ The number to beat, on a 4-core 2.3 GHz server CPU, for one picture of Tetris:
 | 1 core  | 4.5 s     | 0.80 s    | 0.25 s    | 0.34 s    | 0.24 s    |
 | 4 cores | 1.6 s     | 0.34 s    | 0.12 s    | 0.14 s    | 0.11 s    |
 
+And of the raycaster:
+
+|         | picture 1 | picture 2 | picture 3 | picture 4 | picture 5 |
+| ------- | --------- | --------- | --------- | --------- | --------- |
+| 1 core  | 39.5 s    | 1.2 s     | 6.7 s     | 7.9 s     | 8.7 s     |
+| 2 cores | 20.6 s    | 0.7 s     | 3.6 s     | 4.3 s     | 4.3 s     |
+| 4 cores | 11.0 s    | 0.5 s     | 2.3 s     | 2.7 s     | 2.7 s     |
+
+To match 4 cores on picture 4, a GPU has less than 3 microseconds per phase, and each phase is three rounds of dependent memory reads.
+
 The later pictures are almost only waiting: short chains of memory reads, one after the other, which a CPU does several times faster than a GPU.
 Expect the CPU to win those. The GPU has its best chance in the first picture and in large, busy patterns such as the cube. `bench.sh` finds out.
 
 ## Where a GPU could really win
 
-- **Many runs at once.** Ten or a hundred copies of a circuit with different inputs make every phase that much wider, and they share all stored results.
+- **Many runs at once.** Ten or a hundred copies of a circuit with different inputs make every phase wider.
+  Measured with pictures 2 to 8 of the raycaster as one batch: 27 results per phase instead of 10, in 2.1 million phases instead of 5.8 million. They
+  shared no work with each other. It needs patterns that start at different places of the tour, which the compiler cannot make yet.
 - **Larger circuits**, for the same reason.
 - **Compute shaders** (any GPU): a shader has no guarantee that work groups can wait for each other, which sharing wide phases needs. The one-block
   mode (`--blocks 1`) does not need that, so its times on a real GPU decide whether a port is worth it.
